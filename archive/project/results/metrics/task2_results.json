@@ -1,0 +1,106 @@
+{
+  "results_v": {
+    "V1_RF_Baseline": {
+      "name": "RF Baseline (V1 - paper)",
+      "AUROC": 0.9055882989548373,
+      "AUPRC": 0.9101328916284147,
+      "F1": 0.8240963855421687
+    },
+    "V2_XGB_Scratch": {
+      "name": "XGBoost EIGN-proxy (V2)",
+      "AUROC": 0.8984580056574623,
+      "AUPRC": 0.9053466021082788,
+      "F1": 0.8158102766798419
+    },
+    "V3_LGB_Scratch": {
+      "name": "LightGBM GNNBlock-proxy (V3)",
+      "AUROC": 0.8982241439791814,
+      "AUPRC": 0.904307662565483,
+      "F1": 0.8198269079464988
+    },
+    "V4_LGB_BSMOTE": {
+      "name": "LGB + Borderline-SMOTE (V4)",
+      "AUROC": 0.8983535142692942,
+      "AUPRC": 0.9042481460235301,
+      "F1": 0.8138801261829653
+    },
+    "V5_XGB_Weighted": {
+      "name": "XGBoost Focal-proxy (V5)",
+      "AUROC": 0.8963109564196275,
+      "AUPRC": 0.9038773726709313,
+      "F1": 0.8083067092651757
+    }
+  },
+  "n_compounds": 1268,
+  "active_rate": 0.5023659305993691,
+  "disease_df": {
+    "Disease": {
+      "0": "Chagas",
+      "1": "Chagas",
+      "2": "Chagas",
+      "3": "Chagas",
+      "4": "Chagas",
+      "5": "SleepingSickness",
+      "6": "SleepingSickness",
+      "7": "SleepingSickness",
+      "8": "SleepingSickness",
+      "9": "SleepingSickness",
+      "10": "Leishmaniasis",
+      "11": "Leishmaniasis",
+      "12": "Leishmaniasis",
+      "13": "Leishmaniasis",
+      "14": "Leishmaniasis"
+    },
+    "Model": {
+      "0": "RF Baseline (V1 - paper)",
+      "1": "XGBoost EIGN-proxy (V2)",
+      "2": "LightGBM GNNBlock-proxy (V3)",
+      "3": "LGB + Borderline-SMOTE (V4)",
+      "4": "XGBoost Focal-proxy (V5)",
+      "5": "RF Baseline (V1 - paper)",
+      "6": "XGBoost EIGN-proxy (V2)",
+      "7": "LightGBM GNNBlock-proxy (V3)",
+      "8": "LGB + Borderline-SMOTE (V4)",
+      "9": "XGBoost Focal-proxy (V5)",
+      "10": "RF Baseline (V1 - paper)",
+      "11": "XGBoost EIGN-proxy (V2)",
+      "12": "LightGBM GNNBlock-proxy (V3)",
+      "13": "LGB + Borderline-SMOTE (V4)",
+      "14": "XGBoost Focal-proxy (V5)"
+    },
+    "AUROC": {
+      "0": 0.9192127005453621,
+      "1": 0.911389157137992,
+      "2": 0.9140856437745215,
+      "3": 0.9137077624292638,
+      "4": 0.9092664903220389,
+      "5": 0.8902770905492331,
+      "6": 0.8619495299356754,
+      "7": 0.8560118753092529,
+      "8": 0.8572488866897575,
+      "9": 0.8659079663532904,
+      "10": 0.8281904761904761,
+      "11": 0.8337619047619048,
+      "12": 0.8306190476190476,
+      "13": 0.8352857142857143,
+      "14": 0.8381428571428571
+    },
+    "AUPRC": {
+      "0": 0.9254811977434829,
+      "1": 0.9182452219420884,
+      "2": 0.9207496089655418,
+      "3": 0.9204313640915144,
+      "4": 0.9156268119050032,
+      "5": 0.9136405756992446,
+      "6": 0.8864741282643599,
+      "7": 0.8756381201214813,
+      "8": 0.8708007313705142,
+      "9": 0.9000080309084653,
+      "10": 0.7953971977853409,
+      "11": 0.8232776877880345,
+      "12": 0.817252156466049,
+      "13": 0.8231483196798601,
+      "14": 0.8280354766551347
+    }
+  }
+}
