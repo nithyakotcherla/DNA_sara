@@ -58,6 +58,31 @@ input::placeholder{color:var(--text-dim);opacity:.6}
   -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;z-index:-1;pointer-events:none}
 .landing-card.is-transitioning{animation:landingShrink .32s cubic-bezier(.2,.8,.2,1) both}
+/* ─── Recent Analyses (run history) ─── */
+.recent-runs-panel{position:relative;z-index:1;width:100%;max-width:860px;margin-top:18px}
+.recent-runs-panel.rrp-hidden{display:none}
+.rrp-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:8px;padding-left:2px}
+.rrp-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.rrp-empty{padding:14px 16px;color:var(--text-dim);font-size:12px;background:rgba(6,15,32,.6);
+  border:1px solid var(--bdr);border-radius:var(--r10)}
+.rrp-item{display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:rgba(6,15,32,.85);border:1px solid var(--bdr);border-radius:var(--r10);
+  cursor:pointer;transition:border-color var(--fast),background var(--fast)}
+.rrp-item:hover{border-color:var(--primary);background:rgba(0,200,255,.06)}
+.rrp-item-main{flex:1;min-width:0}
+.rrp-item-name{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.rrp-item-meta{font-size:11px;color:var(--text-dim);margin-top:2px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.rrp-badge{font-size:10px;font-weight:700;letter-spacing:.03em;padding:3px 8px;border-radius:20px;
+  white-space:nowrap;text-transform:uppercase}
+.rrp-badge.rrp-promising{color:var(--success);background:rgba(0,228,122,.12)}
+.rrp-badge.rrp-uncertain{color:var(--warn);background:rgba(255,184,0,.12)}
+.rrp-badge.rrp-not-rec{color:var(--danger);background:rgba(255,75,75,.12)}
+.rrp-badge.rrp-pending{color:var(--text-dim);background:rgba(112,144,160,.12)}
+.rrp-del-btn{color:var(--text-dim);font-size:15px;line-height:1;padding:4px 6px;border-radius:var(--r6)}
+.rrp-del-btn:hover{color:var(--danger);background:rgba(255,75,75,.1)}
 #page-app.app-entering{display:flex;animation:appReveal .32s ease both}
 @keyframes landingShrink{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.97)}}
 @keyframes appReveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -1031,6 +1056,12 @@ input::placeholder{color:var(--text-dim);opacity:.6}
       </div><!-- /lc-back -->
     </div><!-- /lc-inner -->
   </div><!-- /landing-card -->
+
+  <!-- Recent Analyses: resume or revisit a past run (hidden once the card flips) -->
+  <div class="recent-runs-panel fade-in" id="recent-runs-panel">
+    <div class="rrp-title">Recent Analyses</div>
+    <div class="rrp-list" id="rrp-list"><div class="rrp-empty">No past runs yet — start one above.</div></div>
+  </div>
 </div><!-- /page-landing -->
 
 <!-- APP -->
@@ -2672,6 +2703,7 @@ function _initLandingCard(){
     S.selectedDisease='';
     _populateLandProteinSel('');
     document.getElementById('lc-inner')?.classList.add('flipped');
+    document.getElementById('recent-runs-panel')?.classList.add('rrp-hidden');
     _lcGoStep(0);
   }
   document.getElementById('l-name-enter-btn')?.addEventListener('click',_doFlip);
@@ -2733,7 +2765,10 @@ function _initLandingCard(){
   // Footer: Back / Next
   document.getElementById('lcb-back-btn')?.addEventListener('click',()=>{
     if(_lcStep===1)_lcGoStep(0);
-    else document.getElementById('lc-inner')?.classList.remove('flipped');
+    else{
+      document.getElementById('lc-inner')?.classList.remove('flipped');
+      document.getElementById('recent-runs-panel')?.classList.remove('rrp-hidden');
+    }
   });
   document.getElementById('lcb-next-btn')?.addEventListener('click',()=>{
     if(_lcStep===0&&S.selectedProtein)_lcGoStep(1);
@@ -2741,6 +2776,150 @@ function _initLandingCard(){
       _launchFromLanding();
     }
   });
+}
+
+/* ── RECENT RUNS (history / resume) ── */
+const VERDICT_BADGE={promising:['Promising','rrp-promising'],uncertain:['Uncertain','rrp-uncertain'],
+  'not-recommended':['Not Recommended','rrp-not-rec']};
+
+function _rrpFmtDate(iso){
+  if(!iso)return'';
+  const d=new Date(iso+(iso.endsWith('Z')?'':'Z'));
+  if(isNaN(d))return'';
+  return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+
+    d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+}
+
+async function loadRecentRuns(){
+  const list=document.getElementById('rrp-list');
+  if(!list)return;
+  try{
+    const res=await fetch(`${API}/runs?limit=20`);
+    if(!res.ok)throw new Error('failed');
+    const {runs}=await res.json();
+    renderRecentRuns(runs||[]);
+  }catch(e){
+    // Backend not reachable yet or no runs table - fail quietly, keep empty state
+  }
+}
+
+function renderRecentRuns(runs){
+  const list=document.getElementById('rrp-list');
+  if(!list)return;
+  if(!runs.length){
+    list.innerHTML='<div class="rrp-empty">No past runs yet — start one above.</div>';
+    return;
+  }
+  list.innerHTML='';
+  runs.forEach(run=>{
+    const [label,cls]=VERDICT_BADGE[run.verdict]||['In Progress','rrp-pending'];
+    const name=run.project_name||`${run.target||'Run'} · ${run.drug_input||''}`;
+    const meta=[run.target,run.drug_input,_rrpFmtDate(run.created_at)].filter(Boolean).join(' · ');
+    const item=document.createElement('div');
+    item.className='rrp-item';
+    item.innerHTML=`
+      <div class="rrp-item-main">
+        <div class="rrp-item-name">${name}</div>
+        <div class="rrp-item-meta">${meta}</div>
+      </div>
+      <span class="rrp-badge ${cls}">${label}</span>
+      <button type="button" class="rrp-del-btn" title="Delete this run">&times;</button>`;
+    item.querySelector('.rrp-item-main').addEventListener('click',()=>resumeRun(run.run_id));
+    item.querySelector('.rrp-badge').addEventListener('click',()=>resumeRun(run.run_id));
+    item.querySelector('.rrp-del-btn').addEventListener('click',ev=>{
+      ev.stopPropagation();
+      deleteRecentRun(run.run_id);
+    });
+    list.appendChild(item);
+  });
+}
+
+async function deleteRecentRun(runId){
+  if(!confirm('Delete this saved run? This cannot be undone.'))return;
+  try{
+    await fetch(`${API}/run/${runId}`,{method:'DELETE'});
+  }catch(e){/* best-effort */}
+  loadRecentRuns();
+}
+
+function _findProteinByTarget(target){
+  for(const disease in PROTEINS){
+    const p=PROTEINS[disease].find(x=>x.name===target);
+    if(p)return{disease,protein:p};
+  }
+  return{disease:'',protein:null};
+}
+
+async function resumeRun(runId){
+  showSpinner('Loading run…','Fetching saved analysis');
+  try{
+    const r=await fetch(`${API}/run/${runId}/state`);
+    if(!r.ok)throw new Error('Run not found');
+    const session=await r.json();
+    hideSpinner();
+    _enterAppFromSession(session);
+  }catch(e){
+    hideSpinner();
+    alert('Could not load that run: '+e.message);
+  }
+}
+
+function _enterAppFromSession(session){
+  const params=session.params||{};
+  const{disease,protein}=_findProteinByTarget(params.target);
+  S.selectedDisease=disease;
+  S.selectedProtein=protein||{name:params.target};
+  S.projectName=params.project_name||`${params.target||''} · ${params.drug_input||''}`;
+  S.userName=S.projectName;
+  S.resolvedDrug={name:params.drug_input||'Drug'};
+  S.runId=session.run_id;
+
+  const landing=document.getElementById('page-landing');
+  const app=document.getElementById('page-app');
+  document.getElementById('nav-user').textContent=`Project · ${S.userName}`;
+  landing.classList.add('hidden');
+  app.classList.remove('hidden');
+  syncNavCtx();
+  initNGL();
+  setTimeout(()=>{
+    if(S.nglStage)S.nglStage.handleResize();
+    _resumePipelineFromSession(session);
+  },100);
+}
+
+function _resumePipelineFromSession(session){
+  const tasks=session.tasks||{};
+  const t1=tasks['1']||{},t2=tasks['2']||{},t3=tasks['3']||{},t4=tasks['4']||{};
+
+  if(!t1.result){
+    // Task 1 never finished (interrupted or errored) - restart the pipeline on the same run_id
+    _beginTask1Stream();
+    return;
+  }
+
+  S.task1=t1.result;
+  if(t1.result.pdb_string)loadProteinNGL(t1.result.pdb_string);
+  setSectionDone(1,'Done');
+
+  if(t2.result){S.task2=t2.result;renderPockets(t2.result);}
+  else startTask2();
+
+  if(t3.result){S.task3=t3.result;renderPotency(t3.result);}
+  else startTask3();
+
+  if(t4.result){
+    S.task4=t4.result;
+    renderSafety(t4.result);
+    renderVerdict(t4.result);
+  }else if(t2.result&&t3.result){
+    startTask4();
+  }
+
+  // Unlock nav across every section that already has data, then land on the furthest one.
+  let lastDone=1;
+  [1,2,3,4].forEach(n=>{if(tasks[String(n)]?.result){S.visitedSections.add(n);lastDone=n;}});
+  if(t4.result){S.visitedSections.add(5);lastDone=5;}
+  openSection(lastDone);
 }
 
 /* Legacy renderDrugCard: used by main app Drug tab */
@@ -2808,15 +2987,27 @@ async function runAnalysis(){
       body:JSON.stringify({target:S.selectedProtein.name,
         drug_input:S.resolvedDrug.name||document.getElementById('lcb-drug-inp')?.value||'',
         drug_smiles:S.resolvedDrug.smiles||'',
-        confidence_mode:'C4'})});
+        confidence_mode:'C4',
+        project_name:S.projectName||S.userName||''})});
     if(!r.ok)throw new Error('Server error '+r.status);
     const d=await r.json();
     S.runId=d.run_id;
     document.getElementById('nav-user').textContent=S.userName+' | '+S.runId.substring(0,8);
-    setSectionRunning(1,'Running');
-    document.getElementById('task1-progress-wrap').classList.remove('hidden');
-    openSection(1);
-    await fetch(`${API}/run/${S.runId}/task/1/execute`,{method:'POST'});
+    hideSpinner();
+    _beginTask1Stream(()=>{ if(btn)btn.disabled=false; });
+  }catch(e){
+    hideSpinner();if(btn)btn.disabled=false;
+    alert('Failed to start: '+e.message);
+  }
+}
+
+/* Kicks off task1 execute+stream for S.runId (already set). Shared by a fresh
+   launch and by resuming a saved run whose task1 never finished. */
+function _beginTask1Stream(onError){
+  setSectionRunning(1,'Running');
+  document.getElementById('task1-progress-wrap').classList.remove('hidden');
+  openSection(1);
+  fetch(`${API}/run/${S.runId}/task/1/execute`,{method:'POST'}).then(()=>{
     streamTask(S.runId,1,
       (msg,pct)=>{
         updateSpinner(msg,pct);
@@ -2841,13 +3032,10 @@ async function runAnalysis(){
         document.getElementById('task1-progress-wrap').classList.add('hidden');
         document.getElementById('sbadge-1').className='section-badge sb-error';
         document.getElementById('sbadge-1').textContent='Error';
-        if(btn)btn.disabled=false;
+        onError&&onError();
       }
     );
-  }catch(e){
-    hideSpinner();if(btn)btn.disabled=false;
-    alert('Failed to start: '+e.message);
-  }
+  });
 }
 
 async function startTask2(){
@@ -4846,6 +5034,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   VA.init().catch(e=>console.warn('[VA init]',e));
   _initLandingCard();
   _initNavCtxHandlers();
+  loadRecentRuns();
   document.getElementById('run-btn')?.addEventListener('click',runAnalysis);
   initPocketNav();
   document.getElementById('confirm-pocket-btn').addEventListener('click',confirmPocket);
