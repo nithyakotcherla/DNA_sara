@@ -51,6 +51,7 @@ class StartRunRequest(BaseModel):
     drug_smiles: str = ""            # pre-resolved SMILES (skips PubChem in task1)
     confidence_mode: str = "C4"
     stringency: str = "balanced"
+    project_name: str = ""
 
 
 class ParamsRequest(BaseModel):
@@ -75,9 +76,31 @@ async def start_run(body: StartRunRequest):
         "confidence_mode": body.confidence_mode.upper(),
         "ic50_cutoff": stringency["ic50_cutoff"],
         "plddt_threshold": stringency["plddt_threshold"],
+        "project_name": body.project_name.strip(),
     }
     session = await db.create_run(params)
     return {"run_id": session["run_id"]}
+
+
+@router.get("/runs")
+async def list_runs(limit: int = 30):
+    """Recent runs summary for the landing-page 'Recent Analyses' panel."""
+    sessions = await db.list_runs(limit)
+    summaries = []
+    for session in sessions:
+        params = session.get("params", {})
+        t4_result = session.get("tasks", {}).get("4", {}).get("result") or {}
+        summaries.append({
+            "run_id": session["run_id"],
+            "created_at": session.get("created_at"),
+            "status": session.get("status"),
+            "stage": session.get("stage"),
+            "project_name": params.get("project_name") or "",
+            "target": params.get("target", ""),
+            "drug_input": params.get("drug_input", ""),
+            "verdict": t4_result.get("verdict"),
+        })
+    return {"runs": summaries}
 
 
 @router.get("/run/{run_id}/state")
@@ -86,6 +109,15 @@ async def get_state(run_id: str):
     if not session:
         raise HTTPException(status_code=404, detail="Run not found")
     return session
+
+
+@router.delete("/run/{run_id}")
+async def delete_run(run_id: str):
+    session = await db.get_run(run_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Run not found")
+    await db.delete_run(run_id)
+    return {"status": "deleted"}
 
 
 @router.post("/run/{run_id}/task/{task_num}/approve")

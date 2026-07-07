@@ -61,6 +61,23 @@ async def get_run(run_id: str) -> dict | None:
     return json.loads(row[0])
 
 
+async def list_runs(limit: int = 30) -> list[dict]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("PRAGMA journal_mode=WAL")
+        async with db.execute(
+            "SELECT tasks_json FROM runs ORDER BY created_at DESC LIMIT ?", (limit,)
+        ) as cur:
+            rows = await cur.fetchall()
+    return [json.loads(row[0]) for row in rows]
+
+
+async def delete_run(run_id: str) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("PRAGMA journal_mode=WAL")
+        await db.execute("DELETE FROM runs WHERE run_id = ?", (run_id,))
+        await db.commit()
+
+
 async def update_run(run_id: str, session: dict):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("PRAGMA journal_mode=WAL")
